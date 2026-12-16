@@ -38,6 +38,10 @@ jobs:
             probe-rs/target
           key: cargo-${{ runner.os }}-${{ hashFiles('probe-rs/Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
+      - name: Auto-update tools
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python updater.py
 
       - name: Build Rust probe
         run: cd probe-rs && cargo build --release
