@@ -231,6 +231,37 @@ def extract_binary(archive: Path, bin_name: str, dest: Path) -> bool:
         log(f"  ! ekstrak {archive.name} gagal: {e.__class__.__name__}")
         return False
 
+def extract_many(archive: Path, names: tuple[str, ...], dest_dir: Path) -> bool:
+    """Ekstrak beberapa file bernama `names` ke dest_dir, chmod +x."""
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    found: set[str] = set()
+    try:
+        if archive.name.lower().endswith(".zip") or zipfile.is_zipfile(archive):
+            with zipfile.ZipFile(archive) as z:
+                for m in z.namelist():
+                    base = Path(m).name
+                    if base in names:
+                        (dest_dir / base).write_bytes(z.read(m))
+                        found.add(base)
+        else:
+            with tarfile.open(archive, "r:*") as tf:
+                for m in tf.getmembers():
+                    base = Path(m.name).name
+                    if m.isfile() and base in names:
+                        src = tf.extractfile(m)
+                        if src:
+                            (dest_dir / base).write_bytes(src.read())
+                            found.add(base)
+    except (tarfile.TarError, zipfile.BadZipFile, OSError) as e:
+        log(f"  ! ekstrak {archive.name} gagal: {e.__class__.__name__}")
+        return False
+
+    missing = [n for n in names if n not in found]
+    if missing:
+        log(f"  ! {archive.name}: tidak ada {missing}")
+    for n in found:
+        (dest_dir / n).chmod(0o755)
+    return not missing
 
 # ── Update satu tool biner ───────────────────────────────────────────────────
 async def update_tool(
@@ -270,11 +301,20 @@ async def update_tool(
         archive = CACHE_DIR / f"{tool.name}-{tag}-{asset['name']}"
         ok = await download(client, asset["browser_download_url"], archive)
         if ok:
-            ok = extract_binary(archive, tool.bin_name, dest)
+            if tool.name == "curl_chrome124":
+                # biner + library dari satu tar yang sama
+                ok = extract_many(
+                    archive,
+                    ("curl_chrome124", "libcurl-impersonate-chrome.so"),
+                    BIN_DIR,
+                )
+            else:
+                ok = extract_binary(archive, tool.bin_name, dest)
         archive.unlink(missing_ok=True)
         if not ok:
             return tool.name, False
 
+        # curl-impersonate butuh library di sebelahnya.
         # curl-impersonate butuh library di sebelahnya.
         if tool.name == "curl_chrome124":
             lib_asset = pick_asset(rel, "libcurl-impersonate-chrome.so")
