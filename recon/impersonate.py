@@ -129,13 +129,12 @@ async def http_get(
     full: str,
     host: str,
     *,
+    method: str = "GET",
+    data: str | None = None,
     headers: dict[str, str] | None = None,
     timeout: int = TIMEOUT,
+    follow: bool = True,
 ) -> tuple[int, dict[str, str], str]:
-    """GET `full` dengan JA3 Chrome kalau curl_chrome124 ada; fallback httpx.
-
-    Return: (status_code, headers_lowercase_dict, body_text).
-    """
     extra: list[str] = []
     if headers:
         for k, v in headers.items():
@@ -144,15 +143,20 @@ async def http_get(
     if CURL_IMP.exists() and CURL_IMP_LIB.exists():
         cmd = [
             str(CURL_IMP),
-            "-sS", "-L",
+            "-sS",
             "--max-time", str(timeout),
             "--compressed",
             "-A", random.choice(UA_POOL),
             "-H", f"Host: {host}",
             *extra,
+            "-X", method.upper(),
             "-D", "-",
-            full,
         ]
+        if follow:
+            cmd.insert(2, "-L")
+        if data is not None:
+            cmd += ["-d", data]
+        cmd.append(full)
         env = {
             **os.environ,
             "LD_LIBRARY_PATH": f"{BIN_DIR}:{os.environ.get('LD_LIBRARY_PATH', '')}",
@@ -171,21 +175,18 @@ async def http_get(
                 p.kill()
             except Exception:
                 pass
-            # jatuh ke fallback httpx
 
-    # Fallback: httpx (JA3 rustls/openSSL — bukan Chrome, tapi tetap jalan).
     hdrs = {"User-Agent": random.choice(UA_POOL), "Host": host}
     if headers:
         hdrs.update(headers)
     try:
         async with httpx.AsyncClient(
-            verify=False, follow_redirects=True, timeout=timeout
+            verify=False, follow_redirects=follow, timeout=timeout
         ) as c:
-            r = await c.get(full, headers=hdrs)
+            r = await c.request(method.upper(), full, headers=hdrs, data=data)
             return r.status_code, {k.lower(): v for k, v in r.headers.items()}, r.text
     except httpx.HTTPError:
         return 0, {}, ""
-
 
 def curl_impersonate_available() -> bool:
     """True kalau binary + library ada di disk (tanpa unduh)."""
