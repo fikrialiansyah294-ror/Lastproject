@@ -158,8 +158,8 @@ async def http_get(
             cmd += ["-d", data]
         cmd.append(full)
         env = {
-            **os.environ,
-            "LD_LIBRARY_PATH": f"{BIN_DIR}:{os.environ.get('LD_LIBRARY_PATH', '')}",
+            env = os.environ.copy()
+            env["LD_LIBRARY_PATH"] = f"{BIN_DIR}:{env.get('LD_LIBRARY_PATH', '')}"
         }
         try:
             p = await asyncio.create_subprocess_exec(
