@@ -1,0 +1,76 @@
+name: Recon 3-Bahasa
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "URL target (opsional, override targets.txt)"
+        default: ""
+  schedule:
+    - cron: "0 2 * * *"
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.15", cache: pip }
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.22", cache: true }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { toolchain: stable }
+
+      - name: Install deps Python
+        run: pip install --no-cache-dir httpx
+
+      - name: Build Go probe
+        run: cd go-probe && go build -o go-probe .
+
+      - name: Build Rust probe
+        run: cd probe-rs && cargo build --release
+
+      - name: Cache tools & nuclei templates
+        uses: actions/cache@v7
+        with:
+          path: |
+            ~/.local/bin
+            ~/.cache/nuclei
+            tool_versions.json
+          key: tools-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: tools-${{ runner.os }}-
+
+      - name: Update nuclei + templates (repo resmi)
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          mkdir -p ~/.local/bin
+          # nuclei biner dari rilis resmi projectdiscovery
+          TAG=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" \
+            https://api.github.com/repos/projectdiscovery/nuclei/releases/latest | grep tag_name | cut -d'"' -f4)
+          curl -sL "https://github.com/projectdiscovery/nuclei/releases/download/${TAG}/nuclei_${TAG#v}_linux_amd64.zip" \
+            -o /tmp/nuclei.zip && unzip -o -j /tmp/nuclei.zip nuclei -d ~/.local/bin
+          chmod +x ~/.local/bin/nuclei
+          ~/.local/bin/nuclei -update-templates -silent
+
+      - name: Run scan
+        env:
+          TARGET_URL: ${{ inputs.target }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python orchestrator.py
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: recon-report-${{ github.run_id }}
+          path: |
+            report.json
+            report.sarif
+
+      - name: SARIF → Security tab
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: report.sarif
