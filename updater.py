@@ -145,14 +145,34 @@ def pick_asset(release: dict[str, Any], pattern: str | None) -> dict[str, Any] |
     assets = release.get("assets") or []
     if not assets:
         return None
-    if pattern is None:
-        return assets[0]
-    p = pattern.lower()
-    for a in assets:
-        if p in a.get("name", "").lower():
-            return a
-    return None
 
+    def is_junk(n: str) -> bool:
+        n = n.lower()
+        return any(x in n for x in ("sha256", "checksum", ".sig", ".asc", "sbom", ".txt"))
+
+    if pattern:
+        p = pattern.lower()
+        for a in assets:
+            if p in a.get("name", "").lower() and not is_junk(a["name"]):
+                return a
+
+    # fallback: tebak dari OS + arch
+    def score(a: dict[str, Any]) -> int:
+        n = a.get("name", "").lower()
+        if is_junk(n):
+            return -1
+        s = 0
+        if "linux" in n: s += 4
+        if "amd64" in n or "x86_64" in n or "x64" in n: s += 2
+        if n.endswith(".zip"): s += 1
+        if n.endswith(".tar.gz"): s += 1
+        return s
+
+    best = max(assets, key=score)
+    if score(best) > 0:
+        log(f"  ~ fallback asset: {best['name']} (pola '{pattern}' tidak ketemu)")
+        return best
+    return None
 
 # ── Unduh + ekstrak ──────────────────────────────────────────────────────────
 async def download(
