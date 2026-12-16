@@ -323,7 +323,7 @@ async def update_rust(check_only: bool) -> bool:
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
     )
     out, _ = await p.communicate()
-    changed = p.returncode == 0 and b"Locking" in out or b"Updating" in out
+    changed = p.returncode == 0 and (b"Locking" in out or b"Updating" in out)
     log(f"  {'✓' if changed else '='} probe-rs cargo {'diperbarui' if changed else 'tidak berubah'}")
     if changed:
         b = await asyncio.create_subprocess_exec(
@@ -358,19 +358,48 @@ async def update_go(check_only: bool) -> bool:
 
 
 # ── Update paket Python ──────────────────────────────────────────────────────
-async def update_python(check_only: bool) -> bool:
-    if check_only:
-        log(f"  ? python: cek via `pip list --outdated` ({', '.join(PY_PACKAGES)})")
-        return False
-    cmd = [sys.executable, "-m", "pip", "install", "--upgrade", "--quiet", *PY_PACKAGES]
+async def update_python(check_only: bool, state: dict[str, Any]) -> bool:
+    cmd = [sys.executable, "-m", "pip", "list", "--format=json", *PY_PACKAGES]
     p = await asyncio.create_subprocess_exec(
-        *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+        *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+    )
+    out, _ = await p.communicate()
+    try:
+        current = {d["name"].lower(): d["version"] for d in json.loads(out or b"[]")}
+    except (ValueError, KeyError):
+        current = {}
+
+    prev = (state["tools"].get("python") or {}).get("versions") or {}
+    if current and current == prev and not check_only:
+        log("  = python paket (tidak berubah)")
+        return False
+    if check_only:
+        log(f"  ? python: terpasang {current}, tercatat {prev}")
+        return False
+
+    p = await asyncio.create_subprocess_exec(
+        sys.executable, "-m", "pip", "install", "--upgrade", "--quiet", *PY_PACKAGES,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
     )
     await p.communicate()
     ok = p.returncode == 0
-    log(f"  {'✓' if ok else '!'} python paket {'diperbarui' if ok else 'gagal'}")
-    return ok
 
+    # baca ulang versi setelah upgrade
+    p = await asyncio.create_subprocess_exec(
+        *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+    )
+    out, _ = await p.communicate()
+    try:
+        new = {d["name"].lower(): d["version"] for d in json.loads(out or b"[]")}
+    except (ValueError, KeyError):
+        new = current
+
+    if ok and new:
+        state["tools"]["python"] = {"versions": new, "updated_at": int(time.time())}
+        log(f"  ✓ python paket {prev or '(baru)'} → {new}")
+    else:
+        log("  ! python paket gagal")
+    return ok and new != prev
 
 # ── Main ─────────────────────────────────────────────────────────────────────
 async def run(*, force: bool, check_only: bool) -> int:
@@ -387,7 +416,7 @@ async def run(*, force: bool, check_only: bool) -> int:
             return_exceptions=True,
         )
 
-    changed = [n for r in results if isinstance(r, tuple) and r[1] for r in [r]]
+    changed = [r[0] for r in results if isinstance(r, tuple) and r[1]]
     for r in results:
         if isinstance(r, Exception):
             log(f"  ! tool error: {r}")
@@ -396,7 +425,7 @@ async def run(*, force: bool, check_only: bool) -> int:
     await update_nuclei_templates(check_only)
     await update_rust(check_only)
     await update_go(check_only)
-    await update_python(check_only)
+    await update_python(check_only, state)
 
     save_state(state)
     log(f"selesai | tool berubah: {len(changed)} {changed or ''}")
