@@ -9,6 +9,7 @@ import asyncio, json, os, re, subprocess, sys, time
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
 from typing import Any
+from impersonate import ensure_curl_impersonate, http_get
 
 import httpx
 
@@ -78,30 +79,33 @@ def read_targets() -> list[str]:
 
 async def py_probe(target: str, sem: asyncio.Semaphore) -> list[Finding]:
     res: list[Finding] = []
-    async with httpx.AsyncClient(follow_redirects=False, timeout=15, verify=True) as c:
-        for name, path, method, data, marks in VECTORS:
-            async with sem:
-                try:
-                    r = await c.request(method, target + path, data=data,
-                                        headers={"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9,id;q=0.8"})
-                except httpx.HTTPError:
-                    continue
-            body = (r.text or "")[:20000].lower()
-            for m in marks:
-                if m.lower() in body:
-                    sev = "high" if name in ("SQLi-error", "SSTI", "CmdInj", "LFI") else "medium"
-                    res.append(Finding(target, name, sev, m, "py", path, {"status": r.status_code}))
-                    break
-            if name == "CORS":
-                acao = r.headers.get("access-control-allow-origin", "")
-                if acao == "*":
-                    res.append(Finding(target, "CORS-misconfig", "medium", f"ACAO={acao}", "py", path))
-            if name == "OpenRedirect":
-                loc = r.headers.get("location", "")
-                if "evil.example" in loc:
-                    res.append(Finding(target, "OpenRedirect", "medium", loc, "py", path))
-            if name == "CRLF" and "crlf=1" in r.headers.get("set-cookie", ""):
-                res.append(Finding(target, "CRLF", "low", r.headers.get("set-cookie", ""), "py", path))
+    for name, path, method, data, marks in VECTORS:
+        async with sem:
+            full = target + path
+            host = target.split("://", 1)[-1].split("/", 1)[0]
+            status, hdrs, text = await http_get(
+                full, host,
+                headers={"Accept-Language": "en-US,en;q=0.9,id;q=0.8"},
+                timeout=15,
+            )
+        if status == 0:
+            continue
+        body = (text or "")[:20000].lower()
+        for m in marks:
+            if m.lower() in body:
+                sev = "high" if name in ("SQLi-error", "SSTI", "CmdInj", "LFI") else "medium"
+                res.append(Finding(target, name, sev, m, "py", path, {"status": status}))
+                break
+        if name == "CORS":
+            acao = hdrs.get("access-control-allow-origin", "")
+            if acao == "*":
+                res.append(Finding(target, "CORS-misconfig", "medium", f"ACAO={acao}", "py", path))
+        if name == "OpenRedirect":
+            loc = hdrs.get("location", "")
+            if "evil.example" in loc:
+                res.append(Finding(target, "OpenRedirect", "medium", loc, "py", path))
+        if name == "CRLF" and "crlf=1" in hdrs.get("set-cookie", ""):
+            res.append(Finding(target, "CRLF", "low", hdrs.get("set-cookie", ""), "py", path))
     return res
 
 async def run_rust(target: str) -> list[Finding]:
@@ -211,6 +215,8 @@ async def main() -> int:
         log("✗ Tidak ada target. Isi targets.txt atau set TARGET_URL.")
         return 2
     log(f"recon-3lang v{VERSION} | target: {len(targets)}")
+    if not await ensure_curl_impersonate():
+        log("[!] curl-impersonate gagal diunduh — fallback httpx (JA3 bukan Chrome)")
     sem = asyncio.Semaphore(int(os.environ.get("CONCURRENCY", "8")))
     t0 = time.time()
     all_findings: list[Finding] = []
