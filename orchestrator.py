@@ -85,9 +85,11 @@ async def py_probe(target: str, sem: asyncio.Semaphore) -> list[Finding]:
             host = target.split("://", 1)[-1].split("/", 1)[0]
             status, hdrs, text = await http_get(
                 full, host,
+                method=method, data=data,
                 headers={"Accept-Language": "en-US,en;q=0.9,id;q=0.8"},
-                timeout=15,
+                timeout=15, follow=False,
             )
+
         if status == 0:
             continue
         body = (text or "")[:20000].lower()
