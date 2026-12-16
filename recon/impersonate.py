@@ -157,7 +157,6 @@ async def http_get(
         if data is not None:
             cmd += ["-d", data]
         cmd.append(full)
-        env = {
             env = os.environ.copy()
             env["LD_LIBRARY_PATH"] = f"{BIN_DIR}:{env.get('LD_LIBRARY_PATH', '')}"
         }
