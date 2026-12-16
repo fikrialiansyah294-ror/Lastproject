@@ -29,6 +29,16 @@ jobs:
       - name: Build Go probe
         run: cd go-probe && go build -o go-probe .
 
+      - name: Cache Cargo
+        uses: actions/cache@v7
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            probe-rs/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('probe-rs/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
       - name: Build Rust probe
         run: cd probe-rs && cargo build --release
 
