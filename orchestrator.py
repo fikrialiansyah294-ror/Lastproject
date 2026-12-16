@@ -109,7 +109,8 @@ async def run_rust(target: str) -> list[Finding]:
         return []
     payload = json.dumps({"url": target, "paths": RS_PATHS, "concurrency": 16})
     proc = await asyncio.create_subprocess_exec(
-        str(RS_BIN), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        str(RS_BIN), stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     out, err = await proc.communicate(payload.encode())
     if proc.returncode != 0:
         log(f"⚠ rust probe {target}: {err.decode()[:120]}")
@@ -120,10 +121,19 @@ async def run_rust(target: str) -> list[Finding]:
         return []
     findings: list[Finding] = []
     for h in hits:
+        # 1) banner server
         if h.get("server") or h.get("powered_by"):
-            findings.append(Finding(target, "Server-banner", "info",
-                                    f"server={h.get('server')} x-powered={h.get('powered_by')}",
-                                    "rust", h.get("path", ""), {"title": h.get("title", ""), "tls": h.get("tls_sni", "")}))
+            findings.append(Finding(
+                target, "Server-banner", "info",
+                f"server={h.get('server')} x-powered={h.get('powered_by')}",
+                "rust", h.get("path", ""),
+                {"title": h.get("title", ""), "tls": h.get("tls", ""), "ja3": h.get("ja3", "")}))
+        # 2) fingerprint TLS sebagai temuan info terpisah (sekali per path /)
+        if h.get("path") == "/" and h.get("tls"):
+            findings.append(Finding(
+                target, "TLS-fingerprint", "info",
+                f"{h.get('tls')} ja3={h.get('ja3', '')[:16]}…",
+                "rust", "/", {"ja3": h.get("ja3", "")}))
     return findings
 
 async def run_go(target: str) -> list[Finding]:
