@@ -42,10 +42,19 @@ jobs:
             probe-rs/target
           key: cargo-${{ runner.os }}-${{ hashFiles('probe-rs/Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
+          
       - name: Auto-update tools
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python updater.py
+
+      - name: Commit dependency bumps
+        run: |
+          git config user.name  "recon-bot"
+          git config user.email "recon-bot@users.noreply.github.com"
+          git add recon/probe-rs/Cargo.lock recon/go-probe/go.sum recon/tool_versions.json
+          git diff --cached --quiet || git commit -m "chore: auto-update deps & tool versions"
+          git push || true
 
       - name: Build Rust probe
         run: cd probe-rs && cargo build --release
