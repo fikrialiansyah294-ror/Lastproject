@@ -52,7 +52,7 @@ jobs:
         run: |
           git config user.name  "recon-bot"
           git config user.email "recon-bot@users.noreply.github.com"
-          git add probe-rs/Cargo.lock recon/go-probe/go.sum recon/tool_versions.json
+          git add -A
           git diff --cached --quiet || git commit -m "chore: auto-update deps & tool versions"
           git push || true
 
@@ -97,7 +97,6 @@ jobs:
             report.sarif
 
       - name: SARIF → Security tab
-        if: always()
         if: always() && hashFiles('report.sarif') != ''
         uses: github/codeql-action/upload-sarif@v3
         with:
