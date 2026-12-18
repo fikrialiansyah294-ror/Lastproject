@@ -108,6 +108,7 @@ func abs(n int) int {
 	return n
 }
 
-func mkReq(u string, m string) (*http.Request, error) {
-	return http.NewRequest(m, u, nil)
+func mkReq(u string, m string) *http.Request {
+	req, _ := http.NewRequest(m, u, nil)
+	return req
 }
