@@ -10,7 +10,6 @@ import os
 import random
 import tarfile
 from pathlib import Path
-from typing import Any
 
 import httpx
 
@@ -28,12 +27,12 @@ CURL_IMP_URL = (
 
 # UA pool — harus selaras dengan Chrome 124 yang ditiru curl_chrome124.
 UA_POOL = [
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"),
+    ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"),
+    ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"),
 ]
 
 TIMEOUT = 12
@@ -157,9 +156,8 @@ async def http_get(
         if data is not None:
             cmd += ["-d", data]
         cmd.append(full)
-            env = os.environ.copy()
-            env["LD_LIBRARY_PATH"] = f"{BIN_DIR}:{env.get('LD_LIBRARY_PATH', '')}"
-        }
+        env = os.environ.copy()
+        env["LD_LIBRARY_PATH"] = f"{BIN_DIR}:{env.get('LD_LIBRARY_PATH', '')}"
         try:
             p = await asyncio.create_subprocess_exec(
                 *cmd,
@@ -169,7 +167,7 @@ async def http_get(
             )
             out, _ = await asyncio.wait_for(p.communicate(), timeout=timeout + 5)
             return _parse_curl_dump(out.decode("utf-8", "replace"))
-        except (asyncio.TimeoutError, OSError):
+        except (TimeoutError, OSError):
             try:
                 p.kill()
             except Exception:
@@ -197,7 +195,7 @@ __all__ = [
     "CURL_IMP",
     "CURL_IMP_LIB",
     "UA_POOL",
+    "curl_impersonate_available",
     "ensure_curl_impersonate",
     "http_get",
-    "curl_impersonate_available",
 ]

@@ -34,7 +34,7 @@ func main() {
 		"/backup.zip", "/config.json", "/.DS_Store", "/crossdomain.xml",
 	}
 	client := &http.Client{
-		Timeout: 10 * time.Second,
+		Timeout:       10 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	var wg sync.WaitGroup

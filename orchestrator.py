@@ -5,18 +5,25 @@ Target dibaca dari targets.txt atau env TARGET_URL. Aman: tidak pernah shell=Tru
 """
 from __future__ import annotations
 
-import asyncio, json, os, re, subprocess, sys, time
-from dataclasses import dataclass, asdict, field
+import asyncio
+import json
+import os
+import re
+import sys
+import time
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
+
 from impersonate import ensure_curl_impersonate, http_get
-from updater import load_state, run as run_updater
+
+from updater import load_state
+from updater import run as run_updater
 
 # di dalam main(), sebelum loop target:
 if time.time() - load_state().get("last_check", 0) > 86400:
-    await run_updater(force=False, check_only=False)
+    run_updater(force=False, check_only=False)
 
-import httpx
 
 VERSION = "2.0.0"
 TARGET_FILE = Path(os.environ.get("TARGET_FILE", "targets.txt"))

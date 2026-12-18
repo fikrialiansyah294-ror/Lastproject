@@ -1,17 +1,33 @@
 mod ja3;
 
-use std::{collections::HashMap, io::{Read, Write}, net::TcpStream, sync::Arc, time::Duration};
 use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashMap,
+    io::{Read, Write},
+    net::TcpStream,
+    sync::Arc,
+    time::Duration,
+};
 use tokio::sync::Semaphore;
 
 #[derive(Deserialize)]
-struct Req { url: String, paths: Vec<String>, concurrency: usize }
+struct Req {
+    url: String,
+    paths: Vec<String>,
+    concurrency: usize,
+}
 
 #[derive(Serialize, Clone)]
 struct Hit {
-    url: String, path: String, status: u16, size: usize,
-    server: String, powered_by: String, title: String,
-    tls: String, ja3: String,
+    url: String,
+    path: String,
+    status: u16,
+    size: usize,
+    server: String,
+    powered_by: String,
+    title: String,
+    tls: String,
+    ja3: String,
 }
 
 /// Handshake TLS mentah: kirim ClientHello Chrome-like, ambil ServerHello + sertifikat.
@@ -19,9 +35,13 @@ struct Hit {
 fn tls_fingerprint(host: &str, port: u16) -> (String, String) {
     let ja3_hash = ja3::ja3_hash();
     let Ok(mut s) = TcpStream::connect_timeout(
-        &format!("{}:{}", host, port).parse().unwrap_or_else(|_| "127.0.0.1:1".parse().unwrap()),
+        &format!("{}:{}", host, port)
+            .parse()
+            .unwrap_or_else(|_| "127.0.0.1:1".parse().unwrap()),
         Duration::from_secs(6),
-    ) else { return ("connect-fail".into(), ja3_hash) };
+    ) else {
+        return ("connect-fail".into(), ja3_hash);
+    };
 
     let _ = s.set_read_timeout(Some(Duration::from_secs(6)));
     let _ = s.write_all(&ja3::build_client_hello(host));
@@ -46,16 +66,25 @@ async fn one(url: String, path: String, sem: Arc<Semaphore>) -> Option<Hit> {
     let full = format!("{}{}", url.trim_end_matches('/'), path);
 
     let (host, port, https) = {
-        let stripped = url.trim_start_matches("http://").trim_start_matches("https://");
+        let stripped = url
+            .trim_start_matches("http://")
+            .trim_start_matches("https://");
         let (h, p) = stripped
             .split_once(':')
             .map(|(a, b)| (a.to_string(), b.parse::<u16>().unwrap_or(443)))
-            .unwrap_or_else(|| (stripped.to_string(), if url.starts_with("https") { 443 } else { 80 }));
+            .unwrap_or_else(|| {
+                (
+                    stripped.to_string(),
+                    if url.starts_with("https") { 443 } else { 80 },
+                )
+            });
         (h, p, url.starts_with("https"))
     };
 
     let (tls, ja3) = if https {
-        tokio::task::spawn_blocking(move || tls_fingerprint(&host, port)).await.unwrap_or((String::new(), String::new()))
+        tokio::task::spawn_blocking(move || tls_fingerprint(&host, port))
+            .await
+            .unwrap_or((String::new(), String::new()))
     } else {
         ("plain-http".into(), String::new())
     };
@@ -73,15 +102,23 @@ async fn one(url: String, path: String, sem: Arc<Semaphore>) -> Option<Hit> {
         .collect();
     let body = r.text().await.unwrap_or_default();
     let title = body
-        .split("<title>").nth(1)
+        .split("<title>")
+        .nth(1)
         .and_then(|s| s.split("</title>").next())
-        .unwrap_or("").trim().to_string();
+        .unwrap_or("")
+        .trim()
+        .to_string();
 
     Some(Hit {
-        url: url.clone(), path, status, size: body.len(),
+        url: url.clone(),
+        path,
+        status,
+        size: body.len(),
         server: headers.get("server").cloned().unwrap_or_default(),
         powered_by: headers.get("x-powered-by").cloned().unwrap_or_default(),
-        title, tls, ja3,
+        title,
+        tls,
+        ja3,
     })
 }
 
@@ -89,8 +126,11 @@ async fn one(url: String, path: String, sem: Arc<Semaphore>) -> Option<Hit> {
 async fn main() {
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input).ok();
-    let req: Req = serde_json::from_str(&input)
-        .unwrap_or(Req { url: String::new(), paths: vec![], concurrency: 16 });
+    let req: Req = serde_json::from_str(&input).unwrap_or(Req {
+        url: String::new(),
+        paths: vec![],
+        concurrency: 16,
+    });
 
     let sem = Arc::new(Semaphore::new(req.concurrency.max(1)));
     let mut set = Vec::new();
@@ -100,7 +140,12 @@ async fn main() {
 
     let mut out = Vec::new();
     for j in set {
-        if let Ok(Some(h)) = j.await { out.push(h); }
+        if let Ok(Some(h)) = j.await {
+            out.push(h);
+        }
     }
-    println!("{}", serde_json::to_string(&out).unwrap_or_else(|_| "[]".into()));
+    println!(
+        "{}",
+        serde_json::to_string(&out).unwrap_or_else(|_| "[]".into())
+    );
 }
