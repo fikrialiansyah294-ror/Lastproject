@@ -94,6 +94,7 @@ jobs:
           name: recon-report-${{ github.run_id }}
           path: |
             report.json
+            recon/update.log
             report.sarif
 
       - name: SARIF → Security tab
