@@ -173,8 +173,7 @@ async def http_get(
         ]
         if follow:
             cmd.insert(2, "-L")
-        if data is not None:sed -i '26s#.*#        with: { go-version: "1.22", cache: true, cache-dependency-path: "${{ github.workspace }}/go-probe/go.sum" }#' .github/workflows/scan.yml
-
+        if data is not None:
 
             cmd += ["-d", data]
         cmd.append(full)
