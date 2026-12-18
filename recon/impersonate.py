@@ -79,9 +79,6 @@ async def ensure_curl_impersonate() -> bool:
         tar.unlink(missing_ok=True)
         return False
 
-
-
-
     # Library ada di arsip terpisah — unduh dan pasang.
     if not CURL_IMP_LIB.exists():
         lib_tar = BIN_DIR / f"libcurl-impersonate-{CURL_IMP_VERSION}.tar.gz"
