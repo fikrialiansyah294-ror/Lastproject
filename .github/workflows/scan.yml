@@ -54,7 +54,7 @@ jobs:
           git config user.email "recon-bot@users.noreply.github.com"
           git add -A
           git diff --cached --quiet || git commit -m "chore: auto-update deps & tool versions"
-          git push || true
+          git push
 
       - name: Build Rust probe
         run: cd probe-rs && cargo build --release
