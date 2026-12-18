@@ -79,27 +79,8 @@ async def ensure_curl_impersonate() -> bool:
         tar.unlink(missing_ok=True)
         return False
 
-    # Library ada di arsip terpisah — unduh dan pasang.
-    if not CURL_IMP_LIB.exists():
-        lib_tar = BIN_DIR / f"libcurl-impersonate-{CURL_IMP_VERSION}.tar.gz"
-        p = await asyncio.create_subprocess_exec(
-            "curl", "-sSL", "--retry", "2", "--max-time", "90",
-            "-o", str(lib_tar),
-            f"https://github.com/lwthiker/curl-impersonate/releases/download/v{CURL_IMP_VERSION}/libcurl-impersonate-v{CURL_IMP_VERSION}.x86_64-linux-gnu.tar.gz",
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.DEVNULL,
-        )
-        if await p.wait() == 0 and lib_tar.exists():
-            try:
-                with tarfile.open(lib_tar, "r:gz") as tf:
-                    m = tf.getmember("libcurl-impersonate-chrome.so.4.8.0")
-                    src = tf.extractfile(m)
-                    if src is not None:
-                        with open(CURL_IMP_LIB, "wb") as f:
-                            f.write(src.read())
-            except (tarfile.TarError, OSError):
-                pass
-        lib_tar.unlink(missing_ok=True)
+
+
 
     # Library ada di arsip terpisah — unduh dan pasang.
     if not CURL_IMP_LIB.exists():
@@ -122,30 +103,6 @@ async def ensure_curl_impersonate() -> bool:
             except (tarfile.TarError, OSError):
                 pass
         lib_tar.unlink(missing_ok=True)
-
-    # Library ada di arsip terpisah — unduh dan pasang.
-    if not CURL_IMP_LIB.exists():
-        lib_tar = BIN_DIR / f"libcurl-impersonate-{CURL_IMP_VERSION}.tar.gz"
-        p = await asyncio.create_subprocess_exec(
-            "curl", "-sSL", "--retry", "2", "--max-time", "90",
-            "-o", str(lib_tar),
-            f"https://github.com/lwthiker/curl-impersonate/releases/download/v{CURL_IMP_VERSION}/libcurl-impersonate-v{CURL_IMP_VERSION}.x86_64-linux-gnu.tar.gz",
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.DEVNULL,
-        )
-        if await p.wait() == 0 and lib_tar.exists():
-            try:
-                with tarfile.open(lib_tar, "r:gz") as tf:
-                    m = tf.getmember("libcurl-impersonate-chrome.so.4.8.0")
-                    src = tf.extractfile(m)
-                    if src is not None:
-                        with open(CURL_IMP_LIB, "wb") as f:
-                            f.write(src.read())
-            except (tarfile.TarError, OSError):
-                pass
-        lib_tar.unlink(missing_ok=True)
-    finally:
-        tar.unlink(missing_ok=True)
 
     return CURL_IMP.exists() and CURL_IMP_LIB.exists()
 
