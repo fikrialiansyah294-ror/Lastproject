@@ -91,7 +91,7 @@ async fn one(url: String, path: String, sem: Arc<Semaphore>) -> Option<Hit> {
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(12))
-        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36")
+        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0 Safari/537.36")
         .build().ok()?;
     let r = client.get(&full).send().await.ok()?;
     let status = r.status().as_u16();

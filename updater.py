@@ -66,7 +66,7 @@ TOOLS: tuple[BinTool, ...] = (
             asset="linux_x64.tar.gz", archive="tar.gz"),
     BinTool("amass",     "owasp-amass/amass",          "amass",
             asset="linux_amd64.tar.gz", archive="tar.gz"),
-    BinTool("curl_chrome124", "lwthiker/curl-impersonate", "curl_chrome124",
+    BinTool("curl_chrome116", "lwthiker/curl-impersonate", "curl_chrome116",
             asset="x86_64-linux-gnu.tar.gz", archive="tar.gz"),
 )
 
@@ -301,11 +301,11 @@ async def update_tool(
         archive = CACHE_DIR / f"{tool.name}-{tag}-{asset['name']}"
         ok = await download(client, asset["browser_download_url"], archive)
         if ok:
-            if tool.name == "curl_chrome124":
+            if tool.name == "curl_chrome116":
                 # biner + library dari satu tar yang sama
                 ok = extract_many(
                     archive,
-                    ("curl_chrome124", "libcurl-impersonate-chrome.so"),
+                    ("curl_chrome116", "curl-impersonate-chrome"),
                     BIN_DIR,
                 )
             else:
@@ -316,13 +316,13 @@ async def update_tool(
 
         # curl-impersonate butuh library di sebelahnya.
         # curl-impersonate butuh library di sebelahnya.
-        if tool.name == "curl_chrome124":
-            lib_asset = pick_asset(rel, "libcurl-impersonate-chrome.so")
+        if tool.name == "curl_chrome116":
+            lib_asset = pick_asset(rel, "libcurl-impersonate-v0.6.1.x86_64-linux-gnu.tar.gz")
             if lib_asset:
                 lib_dest = BIN_DIR / "libcurl-impersonate-chrome.so"
                 lib_arch = CACHE_DIR / f"lib-{tag}.tar.gz"
                 if await download(client, lib_asset["browser_download_url"], lib_arch):
-                    extract_binary(lib_arch, "libcurl-impersonate-chrome.so", lib_dest)
+                    extract_binary(lib_arch, "libcurl-impersonate-chrome.so.4.8.0", lib_dest)
                 lib_arch.unlink(missing_ok=True)
 
         for extra in tool.post:

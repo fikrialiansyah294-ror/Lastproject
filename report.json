@@ -1,0 +1,50 @@
+[
+  {
+    "target": "https://www.jombangkab.go.id",
+    "vector": "Server-banner",
+    "severity": "info",
+    "evidence": "server=cloudflare x-powered=",
+    "source": "rust",
+    "payload": "/",
+    "extra": {
+      "title": "Pemerintah Kabupaten Jombang",
+      "tls": "connect-fail",
+      "ja3": "e6853e2eddf86d85495c32aabbe0cefd1ccdb61d8c2e9860f76c55b98376bcca"
+    }
+  },
+  {
+    "target": "https://www.jombangkab.go.id",
+    "vector": "TLS-fingerprint",
+    "severity": "info",
+    "evidence": "connect-fail ja3=e6853e2eddf86d85\u2026",
+    "source": "rust",
+    "payload": "/",
+    "extra": {
+      "ja3": "e6853e2eddf86d85495c32aabbe0cefd1ccdb61d8c2e9860f76c55b98376bcca"
+    }
+  },
+  {
+    "target": "https://www.jombangkab.go.id",
+    "vector": "Exposed-path",
+    "severity": "medium",
+    "evidence": "/robots.txt \u2192 HTTP 200",
+    "source": "go",
+    "payload": "/robots.txt",
+    "extra": {
+      "size": 110,
+      "server": "cloudflare"
+    }
+  },
+  {
+    "target": "https://www.jombangkab.go.id",
+    "vector": "Exposed-path",
+    "severity": "medium",
+    "evidence": "/sitemap.xml \u2192 HTTP 200",
+    "source": "go",
+    "payload": "/sitemap.xml",
+    "extra": {
+      "size": 620,
+      "server": "cloudflare"
+    }
+  }
+]

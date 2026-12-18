@@ -15,7 +15,7 @@ import httpx
 
 # ── Konstanta ────────────────────────────────────────────────────────────────
 BIN_DIR = Path.home() / ".local" / "bin"
-CURL_IMP = BIN_DIR / "curl_chrome124"
+CURL_IMP = BIN_DIR / "curl_chrome116"
 CURL_IMP_LIB = BIN_DIR / "libcurl-impersonate-chrome.so"
 
 # Rilis resmi lwthiker/curl-impersonate. Ganti versi di sini kalau mau naik.
@@ -25,21 +25,21 @@ CURL_IMP_URL = (
     f"{CURL_IMP_VERSION}/curl-impersonate-{CURL_IMP_VERSION}.x86_64-linux-gnu.tar.gz"
 )
 
-# UA pool — harus selaras dengan Chrome 124 yang ditiru curl_chrome124.
+# UA pool — harus selaras dengan Chrome 116 yang ditiru curl_chrome116.
 UA_POOL = [
     ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"),
+    "(KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36"),
     ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"),
+    "(KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36"),
     ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"),
+    "(KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36"),
 ]
 
 TIMEOUT = 12
 
 # ── Unduh / pasang binary ────────────────────────────────────────────────────
 async def ensure_curl_impersonate() -> bool:
-    """Pastikan curl_chrome124 + libcurl-impersonate-chrome.so ada di BIN_DIR.
+    """Pastikan curl_chrome116 + libcurl-impersonate-chrome.so ada di BIN_DIR.
 
     Idempoten: kalau binary sudah ada dan bisa dieksekusi, langsung True.
     Gagal unduh → False, pemanggil fallback ke httpx.
@@ -63,7 +63,7 @@ async def ensure_curl_impersonate() -> bool:
     # Ekstrak hanya dua file yang dibutuhkan, ratakan ke BIN_DIR.
     try:
         with tarfile.open(tar, "r:gz") as tf:
-            wanted = {"curl_chrome124", "libcurl-impersonate-chrome.so"}
+            wanted = {"curl_chrome116", "curl-impersonate-chrome"}
             for m in tf.getmembers():
                 name = Path(m.name).name
                 if name in wanted and m.isfile():
@@ -73,11 +73,77 @@ async def ensure_curl_impersonate() -> bool:
                     dest = BIN_DIR / name
                     with open(dest, "wb") as f:
                         f.write(src.read())
-                    if name == "curl_chrome124":
+                    if name == "curl_chrome116":
                         dest.chmod(0o755)
     except (tarfile.TarError, OSError):
         tar.unlink(missing_ok=True)
         return False
+
+    # Library ada di arsip terpisah — unduh dan pasang.
+    if not CURL_IMP_LIB.exists():
+        lib_tar = BIN_DIR / f"libcurl-impersonate-{CURL_IMP_VERSION}.tar.gz"
+        p = await asyncio.create_subprocess_exec(
+            "curl", "-sSL", "--retry", "2", "--max-time", "90",
+            "-o", str(lib_tar),
+            f"https://github.com/lwthiker/curl-impersonate/releases/download/v{CURL_IMP_VERSION}/libcurl-impersonate-v{CURL_IMP_VERSION}.x86_64-linux-gnu.tar.gz",
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        if await p.wait() == 0 and lib_tar.exists():
+            try:
+                with tarfile.open(lib_tar, "r:gz") as tf:
+                    m = tf.getmember("libcurl-impersonate-chrome.so.4.8.0")
+                    src = tf.extractfile(m)
+                    if src is not None:
+                        with open(CURL_IMP_LIB, "wb") as f:
+                            f.write(src.read())
+            except (tarfile.TarError, OSError):
+                pass
+        lib_tar.unlink(missing_ok=True)
+
+    # Library ada di arsip terpisah — unduh dan pasang.
+    if not CURL_IMP_LIB.exists():
+        lib_tar = BIN_DIR / f"libcurl-impersonate-{CURL_IMP_VERSION}.tar.gz"
+        p = await asyncio.create_subprocess_exec(
+            "curl", "-sSL", "--retry", "2", "--max-time", "90",
+            "-o", str(lib_tar),
+            f"https://github.com/lwthiker/curl-impersonate/releases/download/v{CURL_IMP_VERSION}/libcurl-impersonate-v{CURL_IMP_VERSION}.x86_64-linux-gnu.tar.gz",
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        if await p.wait() == 0 and lib_tar.exists():
+            try:
+                with tarfile.open(lib_tar, "r:gz") as tf:
+                    m = tf.getmember("libcurl-impersonate-chrome.so.4.8.0")
+                    src = tf.extractfile(m)
+                    if src is not None:
+                        with open(CURL_IMP_LIB, "wb") as f:
+                            f.write(src.read())
+            except (tarfile.TarError, OSError):
+                pass
+        lib_tar.unlink(missing_ok=True)
+
+    # Library ada di arsip terpisah — unduh dan pasang.
+    if not CURL_IMP_LIB.exists():
+        lib_tar = BIN_DIR / f"libcurl-impersonate-{CURL_IMP_VERSION}.tar.gz"
+        p = await asyncio.create_subprocess_exec(
+            "curl", "-sSL", "--retry", "2", "--max-time", "90",
+            "-o", str(lib_tar),
+            f"https://github.com/lwthiker/curl-impersonate/releases/download/v{CURL_IMP_VERSION}/libcurl-impersonate-v{CURL_IMP_VERSION}.x86_64-linux-gnu.tar.gz",
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        if await p.wait() == 0 and lib_tar.exists():
+            try:
+                with tarfile.open(lib_tar, "r:gz") as tf:
+                    m = tf.getmember("libcurl-impersonate-chrome.so.4.8.0")
+                    src = tf.extractfile(m)
+                    if src is not None:
+                        with open(CURL_IMP_LIB, "wb") as f:
+                            f.write(src.read())
+            except (tarfile.TarError, OSError):
+                pass
+        lib_tar.unlink(missing_ok=True)
     finally:
         tar.unlink(missing_ok=True)
 

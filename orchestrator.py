@@ -15,14 +15,14 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from impersonate import ensure_curl_impersonate, http_get
+from recon.impersonate import ensure_curl_impersonate, http_get
 
 from updater import load_state
 from updater import run as run_updater
 
 # di dalam main(), sebelum loop target:
 if time.time() - load_state().get("last_check", 0) > 86400:
-    run_updater(force=False, check_only=False)
+    asyncio.run(run_updater(force=False, check_only=False))
 
 
 VERSION = "2.0.0"
