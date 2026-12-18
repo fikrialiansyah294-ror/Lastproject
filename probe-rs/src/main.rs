@@ -34,30 +34,21 @@ struct Hit {
 /// Return (versi TLS yang dipilih server, JA3 hash yang kita pakai).
 fn tls_fingerprint(host: &str, port: u16) -> (String, String) {
     let ja3_hash = ja3::ja3_hash();
-    let Ok(mut s) = TcpStream::connect_timeout(
-        &format!("{}:{}", host, port)
-            .parse()
-            .unwrap_or_else(|_| "127.0.0.1:1".parse().unwrap()),
-        Duration::from_secs(6),
-    ) else {
+    let addr = format!("{}:{}", host, port);
+    let Ok(mut s) = TcpStream::connect_timeout(&addr.parse().unwrap_or_else(|_| "127.0.0.1:1".parse().unwrap()), Duration::from_secs(6)) else {
         return ("connect-fail".into(), ja3_hash);
     };
-
     let _ = s.set_read_timeout(Some(Duration::from_secs(6)));
     let _ = s.write_all(&ja3::build_client_hello(host));
-
     let mut buf = [0u8; 1024];
     let n = s.read(&mut buf).unwrap_or(0);
-    let version = if n < 9 {
-        "no-response".to_string()
-    } else if buf[0] != 0x16 {
-        format!("non-tls:0x{:02x}", buf[0])
-    } else {
-        // ServerHello record: byte 1-2 = record version, 9-10 = negociated version
-        let rv = u16::from_be_bytes([buf[1], buf[2]]);
-        let nv = u16::from_be_bytes([buf[9], buf[10]]);
-        format!("rec=0x{:04x} neg=0x{:04x}", rv, nv)
-    };
+    let version = if n < 9 { "no-response".into() }
+        else if buf[0] != 0x16 { format!("non-tls:0x{:02x}", buf[0]) }
+        else {
+            let rv = u16::from_be_bytes([buf[1], buf[2]]);
+            let nv = u16::from_be_bytes([buf[9], buf[10]]);
+            format!("rec=0x{:04x} neg=0x{:04x}", rv, nv)
+        };
     (version, ja3_hash)
 }
 
@@ -89,18 +80,44 @@ async fn one(url: String, path: String, sem: Arc<Semaphore>) -> Option<Hit> {
         ("plain-http".into(), String::new())
     };
 
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(12))
-        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0 Safari/537.36")
-        .build().ok()?;
-    let r = client.get(&full).send().await.ok()?;
-    let status = r.status().as_u16();
-    let headers: HashMap<String, String> = r
-        .headers()
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("").to_string()))
-        .collect();
-    let body = r.text().await.unwrap_or_default();
+    let bin = std::env::var("CURL_IMP_BIN").unwrap_or_else(|_| "curl_chrome124".into());
+    let lib = std::env::var("BIN_DIR").unwrap_or_default();
+    let out = tokio::process::Command::new(&bin)
+        .args([
+            "-sS",
+            "-D", "-",
+            "-o", "-",
+            "-w", "\n@@META@@%{http_code}\n%{size_download}\n",
+            &full,
+        ])
+        .env("LD_LIBRARY_PATH", &lib)
+        .output()
+        .await
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+
+    let (head, meta) = text
+        .rsplit_once("@@META@@")
+        .unwrap_or((text.as_str(), ""));
+    let mut m = meta.lines();
+    let status: u16 = m.next().and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+    let size: usize = m.next().and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+
+    let mut server = String::new();
+    let mut powered_by = String::new();
+    for line in head.lines() {
+        let lower = line.to_ascii_lowercase();
+        if let Some(v) = lower.strip_prefix("server:") {
+            server = v.trim().to_string();
+        } else if let Some(v) = lower.strip_prefix("x-powered-by:") {
+            powered_by = v.trim().to_string();
+        }
+    }
+
+    let body = match head.find("\r\n\r\n") {
+        Some(i) => head[i + 4..].to_string(),
+        None => head.to_string(),
+    };
     let title = body
         .split("<title>")
         .nth(1)
@@ -113,9 +130,9 @@ async fn one(url: String, path: String, sem: Arc<Semaphore>) -> Option<Hit> {
         url: url.clone(),
         path,
         status,
-        size: body.len(),
-        server: headers.get("server").cloned().unwrap_or_default(),
-        powered_by: headers.get("x-powered-by").cloned().unwrap_or_default(),
+        size,
+        server,
+        powered_by,
         title,
         tls,
         ja3,
