@@ -4,4 +4,3 @@ report.json
 report.sarif
 *.log
 tool_versions.json
-targets.txt
