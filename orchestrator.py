@@ -217,7 +217,7 @@ def to_sarif(findings: list[Finding]) -> dict:
             "ruleId": f.vector,
             "level": {"high": "error", "medium": "warning", "low": "note", "info": "note"}.get(f.severity, "note"),
             "message": {"text": f"[{f.source}] {f.vector}: {f.evidence} (payload={f.payload})"},
-            "locations": [{"physicalLocation": {"artifactLocation": {"uri": f.target}}}],
+            "locations": [{"physicalLocation": {"artifactLocation": {"uri": "targets.txt"}}}],
         })
     return {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
             "runs": [{"tool": {"driver": {"name": "recon-3lang", "version": VERSION, "rules": list(rules.values())}},
