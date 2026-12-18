@@ -154,6 +154,16 @@ async def run_rust(target: str) -> list[Finding]:
                 "rust", "/", {"ja3": h.get("ja3", "")}))
     return findings
 
+async def waf_baseline(target: str) -> int | None:
+    """Ambil size halaman blokir WAF sebagai baseline. None kalau gagal."""
+    try:
+        r = await http_get(f"{target}/", follow=False)
+        if r and r.get("status") in (403, 503) and "cloudflare" in (r.get("headers", {}).get("server", "")).lower():
+            return len(r.get("body", ""))
+    except Exception:
+        pass
+    return None
+
 async def run_go(target: str) -> list[Finding]:
     if not GO_BIN.exists():
         return []
@@ -167,12 +177,16 @@ async def run_go(target: str) -> list[Finding]:
         hits = json.loads(out.decode() or "[]")
     except json.JSONDecodeError:
         return []
+    base = await waf_baseline(target)
     findings: list[Finding] = []
     for h in hits:
         p = h.get("path", "")
+        size = h.get("size")
+        if base is not None and isinstance(size, int) and abs(size - base) <= 120:
+            continue  # halaman blokir WAF, bukan temuan
         sev = "high" if p in ("/.env", "/.git/config", "/config.json") else "medium"
         findings.append(Finding(target, "Exposed-path", sev, f"{p} → HTTP {h.get('status')}",
-                                "go", p, {"size": h.get("size"), "server": h.get("server")}))
+                                "go", p, {"size": size, "server": h.get("server")}))
     return findings
 
 async def run_nuclei(target: str) -> list[Finding]:
@@ -193,11 +207,26 @@ async def run_nuclei(target: str) -> list[Finding]:
                                 j.get("matched-at", ""), "nuclei", j.get("matched-at", ""),
                                 {"name": j.get("info", {}).get("name", "")}))
     return findings
+    
+async def run_dalfox(target: str) -> list[Finding]:
+    out = []
+    try:
+        p = await asyncio.create_subprocess_exec(
+            str(BIN_DIR / "dalfox"), "url", target, "--silence", "-o", "/dev/stdout",
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        so, _ = await p.communicate()
+        for line in so.decode(errors="ignore").splitlines():
+            if line.strip():
+                out.append(Finding(target, "XSS", "high", line[:120], "dalfox", "", {}))
+    except Exception as e:
+        log(f"⚠ dalfox {target}: {e}")
+    return out
 
 async def scan_target(target: str, sem: asyncio.Semaphore) -> list[Finding]:
     log(f"→ scan {target}")
     parts = await asyncio.gather(
         py_probe(target, sem), run_rust(target), run_go(target), run_nuclei(target),
+        run_dalfox(target),
         return_exceptions=True,
     )
     out: list[Finding] = []
