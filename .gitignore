@@ -4,3 +4,5 @@ report.json
 report.sarif
 *.log
 tool_versions.json
+go-probe/go-probe
+probe-rs/target/
