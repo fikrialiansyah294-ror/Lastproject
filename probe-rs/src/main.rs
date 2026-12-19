@@ -2,7 +2,6 @@ mod ja3;
 
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashMap,
     io::{Read, Write},
     net::TcpStream,
     sync::Arc,
