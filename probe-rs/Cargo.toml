@@ -5,8 +5,8 @@ edition = "2021"
 
 [dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "process"] }
-reqwest = { version = "0.12", features = ["json", "gzip", "rustls-tls"], default-features = false }
-native-tls = "0.23"
+reqwest = { version = "0.12", features = ["json", "gzip", "native-tls"], default-features = false }
+native-tls = { version = "0.2", features = ["openssl"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
