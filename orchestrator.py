@@ -134,7 +134,6 @@ async def run_rust(target: str) -> list[Finding]:
         log(f"⚠ rust probe {target}: {err.decode()[:120]}")
         return []
         log(f"rust probe {target}: {len(out.decode())} byte output, rc={proc.returncode}")
-
     try:
         hits = json.loads(out.decode() or "[]")
     except json.JSONDecodeError:
