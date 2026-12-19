@@ -133,6 +133,8 @@ async def run_rust(target: str) -> list[Finding]:
     if proc.returncode != 0:
         log(f"⚠ rust probe {target}: {err.decode()[:120]}")
         return []
+        log(f"rust probe {target}: {len(out.decode())} byte output, rc={proc.returncode}")
+
     try:
         hits = json.loads(out.decode() or "[]")
     except json.JSONDecodeError:
@@ -140,18 +142,19 @@ async def run_rust(target: str) -> list[Finding]:
     findings: list[Finding] = []
     for h in hits:
         # 1) banner server
-        if h.get("server") or h.get("powered_by"):
+        if h.get("path") == "/" and (h.get("server") or h.get("powered_by")):
             findings.append(Finding(
                 target, "Server-banner", "info",
                 f"server={h.get('server')} x-powered={h.get('powered_by')}",
                 "rust", h.get("path", ""),
                 {"title": h.get("title", ""), "tls": h.get("tls", ""), "ja3": h.get("ja3", "")}))
         # 2) fingerprint TLS sebagai temuan info terpisah (sekali per path /)
-        if h.get("path") == "/" and h.get("tls"):
+        if h.get("path") == "/":
+            tls = h.get("tls", "")
             findings.append(Finding(
                 target, "TLS-fingerprint", "info",
-                f"{h.get('tls')} ja3={h.get('ja3', '')[:16]}…",
-                "rust", "/", {"ja3": h.get("ja3", "")}))
+                f"tls={tls or 'n/a'} ja3={h.get('ja3', '')[:16]}…",
+                "rust", "/", {"ja3": h.get("ja3", ""), "tls": tls}))
     return findings
 
 async def waf_baseline(target: str) -> int | None:
